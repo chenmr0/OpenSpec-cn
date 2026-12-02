@@ -16,7 +16,7 @@ const designInstructions = readFileSync(
 export function getOpsxDesignSkillTemplate(): SkillTemplate {
   return {
     name: 'codespec-design',
-    description: '将简略 AR 初稿完善为结构化架构需求文档 ar.md，为后续 /codespec/plan 提供输入。',
+    description: '将简略的分配需求（AR）完善为结构化需求规格（delta-spec.md）、现状分析报告（analysis.md）、软件设计（delta-design.md）及配套测试设计，为后续 /codespec:plan 提供输入。',
     instructions: designInstructions,
     license: 'MIT',
     compatibility: '需要 codespec CLI。',
@@ -27,7 +27,7 @@ export function getOpsxDesignSkillTemplate(): SkillTemplate {
 export function getOpsxDesignCommandTemplate(): CommandTemplate {
   return {
     name: 'OPSX: Design',
-    description: '完善 AR 初稿 - 需求背景、变更内容、实现约束与澄清记录',
+    description: 'AR 需求设计 - 需求规格、现状分析、软件实现与 DFX 设计、测试设计',
     category: 'Workflow',
     tags: ['workflow', 'ar', 'design'],
     content: designInstructions,
