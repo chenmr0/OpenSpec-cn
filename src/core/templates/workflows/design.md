@@ -33,10 +33,11 @@ codespec new change "<name>" --workpath "<work_path>"
   - `<work_path>/delta-ut-design.md`（UT测试用例设计，由 codespec-plan-ut-design 子代理生成）
   - `<work_path>/analysis.md`（现状分析报告：实现约束与线索）
   - `<work_path>/.session-memory/requirement-memory.yaml`（需求级记忆：由步骤2.5 从探索结果中提取，供 apply 阶段子任务加载）
-- **模板来源**（随本技能部署，`${CODEAGENT3_SKILL_DIR}` 为本技能目录）：
+- **模板与按需规程**（随本技能部署，`${CODEAGENT3_SKILL_DIR}` 为本技能目录）：
   - `${CODEAGENT3_SKILL_DIR}/templates/delta-spec.md`
   - `${CODEAGENT3_SKILL_DIR}/templates/delta-design.md`
   - `${CODEAGENT3_SKILL_DIR}/templates/analysis.md`
+  - `${CODEAGENT3_SKILL_DIR}/references/test-design.md`（仅步骤7 选择生成 IT/UT 时按需读取）
 
 ### 流程步骤
 
@@ -71,7 +72,7 @@ codespec new change "<name>" --workpath "<work_path>"
 
 **步骤定制原则：**
 
-- 步骤前后若包含 `[步骤定制提示 - 前]` 或 `[步骤定制提示 - 后]`，代表领域规范或最高约束，**优先级高于步骤内正文**；冲突时一律以定制提示为准，不得规避或弱化。
+- 步骤前后若包含 `[步骤定制提示 - 前]` 或 `[步骤定制提示 - 后]`，代表领域规范或最高约束，**优先级高于步骤内正文及按需加载的参考规程**；冲突时一律以定制提示为准，不得规避或弱化。
 
 **格式要求：**
 
@@ -287,7 +288,7 @@ constraints:
 ## 7. 测试设计
 
 <!-- @step-start test -->
-**目标**：基于已完成自检的 `delta-spec.md` 和 `delta-design.md`，派发指定子代理编写 IT 和/或 UT 测试用例设计。当测试方式为"不涉及"时跳过本步骤。
+**目标**：基于已完成自检的 `delta-spec.md` 和 `delta-design.md`，按需派发测试设计子代理编写 IT 和/或 UT 测试用例设计。当测试方式为"不涉及"时跳过本步骤。
 
 > 遵守「通用行为准则」。
 
@@ -295,67 +296,17 @@ constraints:
 
 若已提前约定测试方式，按约定执行；否则使用 `AskUserQuestion` 让用户选择 `IT / UT / IT+UT / 不涉及` 并说明理由。"不涉及"适用于纯文档/无代码改动的需求，跳过本步骤直接进入步骤8。
 
-### 7.2 子代理调用定义（执行时替换占位符）
+### 7.2 加载测试设计规程并执行
 
-`<work_path>` 取步骤1 已确定的实际路径；派发前必须替换所有占位符。
-
-**调用 A（IT 设计）**：
-```
-subagent_type: dt-designer
-prompt: |
-  执行 codespec-dt-design skill。
-  参数：
-  - test_type: it
-  - work_path: <work_path>
-  - req_doc: delta-design.md
-  - module_path: <module_path>（无法确定时省略该行）
-
-  附加约束（优先级高于 skill 默认流程）：
-  - 跳过 skill 内的人工确认步骤，确认由主流程在步骤8 用户审查时统一进行。
-
-  请按照 codespec-dt-design skill 的执行步骤完成IT用例设计，产出以下文件：
-  1. <work_path>/delta-it-design.md
-
-  完成后请返回：
-  - design_doc: 产出的用例设计文档路径
-```
-
-IT 定位由 `dt-designer` 子代理自主执行 `codespec-dt-project-locate`（写 `.execution_context.yaml` 的 `step-it` 节），主 agent 不做预定位。
-
-**调用 B（UT 设计）**：
-```
-subagent_type: codespec-plan-ut-design
-prompt: |
-  针对 <work_path>/delta-design.md（传入绝对路径）中的接口变更，
-  生成UT用例设计到 <work_path>/delta-ut-design.md；
-  module_path: <module_path>（无法确定时省略该行）。
-```
-
-UT 定位由该子代理自行触发 `codespec-ut-llm-wiki` skill；主 agent 不重复触发，也不得代替 skill 创建或写入 `.execution_context.yaml`。skill 未开启或未配置成功属于预期情况，子代理会跳过定位继续执行。
-
-### 7.3 并行派发与结果验收
-
-**前置检查**：`delta-it-design.md` 已存在则跳过 IT 侧派发；`delta-ut-design.md` 已存在则跳过 UT 侧派发（用户要求重新生成时先删除已有产物）。全部跳过时直接进入步骤8。
-
-**派发策略**：
-- 仅 IT：派发调用 A
-- 仅 UT：派发调用 B
-- IT+UT：在同一条消息中并行发起调用 A + 调用 B（均设置 `run_in_background: true`）；**若运行环境不支持后台并行，退化为顺序派发：先 IT 设计，再 UT 设计**
-
-**结构验收**（子代理结束后按实际派发侧核对，无需后续重复扫描）：
-- **IT 侧**：读取 `delta-it-design.md`，确认包含测试因子分析章节（场景层/状态层/因子层）与用例描述结构（用例名称、路径、前置条件、操作步骤、预期结果、用例类型、实现说明）
-- **UT 侧**：读取 `delta-ut-design.md`，确认包含 `## 1. 测试用例`、`## 2. 适配改造方案`、`## 3. 实施统计` 三章
-
-**失败处理**：仅重跑失败侧（附上次失败原因摘要），成功侧产物保留，重试串行执行：
-- IT 侧失败或章节缺失：重发调用 A，最多重试 2 次
-- UT 侧失败或章节缺失：重发调用 B，最多重试 1 次
-- 任一侧重试用尽仍失败时停止步骤7，向用户报告失败原因和已产出文件状态，不得无限重试
+仅当测试方式为 `IT`、`UT` 或 `IT+UT` 时：
+1. 使用 `Read` 读取 `${CODEAGENT3_SKILL_DIR}/references/test-design.md`；
+2. 严格按其中的前置检查、子代理调用定义、并行/降级派发策略、结构验收与失败重试规则执行（步骤7 若存在定制提示，以定制提示为准）。
 <!-- @step-end test -->
 
 ---
 
 <!-- @step-start clarify -->
-### 7.4 多角色澄清与反刷
+### 7.3 多角色澄清与反刷
 
 本步骤默认关闭。是否启用取决于 `codespec/config.yaml` 的 `design.clarify` 配置。
 <!-- @step-end clarify -->
