@@ -73,6 +73,13 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
     flags: [],
   },
   {
+    name: 'check-plantuml',
+    description: '检查 Markdown 中的 PlantUML 图',
+    acceptsPositional: true,
+    positionalType: 'path',
+    flags: [],
+  },
+  {
     name: 'validate',
     description: '验证变更和规范',
     acceptsPositional: true,

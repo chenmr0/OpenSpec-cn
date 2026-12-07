@@ -1,5 +1,6 @@
 import { Command } from 'commander';
 import { createRequire } from 'module';
+import { fileURLToPath } from 'node:url';
 import ora from 'ora';
 import path from 'path';
 import { promises as fs } from 'fs';
@@ -273,6 +274,10 @@ archiveCmd
 registerSpecCommand(program);
 registerConfigCommand(program);
 registerSchemaCommand(program);
+
+program.command('check-plantuml <files...>', '检查 Markdown 中的 PlantUML 图并报告出错行号', {
+  executableFile: fileURLToPath(new URL('../../bin/check-plantuml.mjs', import.meta.url)),
+});
 
 // Top-level validate command
 program

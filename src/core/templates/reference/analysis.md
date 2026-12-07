@@ -30,11 +30,11 @@
 ```plantuml
 @startuml
 !theme plain
-participant [参与方A]
-participant [参与方B]
+participant "参与方A" as A
+participant "参与方B" as B
 
-[参与方A] -> [参与方B]: [请求/操作]
-[参与方B] --> [参与方A]: [响应]
+A -> B: [请求/操作]
+B --> A: [响应]
 @enduml
 ```
 

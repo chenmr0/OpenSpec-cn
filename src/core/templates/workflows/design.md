@@ -260,6 +260,8 @@ constraints:
 
 缺失章节直接补回骨架并标注"待补充"；残留占位文本直接清理或补全。
 
+运行 `codespec check-plantuml "<work_path>/delta-design.md" "<work_path>/analysis.md"`，使用 CLI 内置的 PlantUML 引擎检查落盘的图。按报错的文件和行号修正，修改图后重跑该命令，返回成功后再记录通过。
+
 ### 6.2 语义与覆盖一致性自检
 
 以全新视角通读检查 `delta-spec.md` 与 `delta-design.md`：

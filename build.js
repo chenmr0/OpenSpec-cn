@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'child_process';
-import { existsSync, rmSync } from 'fs';
+import { copyFileSync, cpSync, existsSync, rmSync } from 'fs';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
@@ -24,6 +24,8 @@ console.log('Compiling TypeScript...');
 try {
   runTsc(['--version']);
   runTsc();
+  copyFileSync('src/core/templates/workflows/design.md', 'dist/core/templates/workflows/design.md');
+  cpSync('src/core/templates/reference', 'dist/core/templates/reference', { recursive: true });
   console.log('\n✅ Build completed successfully!');
 } catch (error) {
   console.error('\n❌ Build failed!');

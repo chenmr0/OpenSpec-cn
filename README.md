@@ -53,6 +53,8 @@ codespec init
 
 现在告诉你的 AI：`/codespec/design <你想要构建的内容>`（也可直接 `/codespec/plan` 跳过 AR 澄清）。
 
+设计自检会用 CodeSpec 内置的 PlantUML 引擎离线检查流程图。也可以手动运行 `codespec check-plantuml "codespec/changes/<变更名>/delta-design.md"`，按提示的行号修图。
+
 ## 核心机制
 
 ### 制品驱动的流程

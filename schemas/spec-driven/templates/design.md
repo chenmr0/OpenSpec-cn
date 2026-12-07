@@ -126,14 +126,14 @@
 ```plantuml
 @startuml
 !theme plain
-participant [参与方A]
-participant [参与方B]
-participant [参与方C]
+participant "参与方A" as A
+participant "参与方B" as B
+participant "参与方C" as C
 
-[参与方A] -> [参与方B]: [请求/操作]
-[参与方B] -> [参与方C]: [请求/操作]
-[参与方C] --> [参与方B]: [返回]
-[参与方B] --> [参与方A]: [响应]
+A -> B: [请求/操作]
+B -> C: [请求/操作]
+C --> B: [返回]
+B --> A: [响应]
 @enduml
 ```
 
