@@ -37,6 +37,7 @@ codespec new change "<name>" --workpath "<work_path>"
   - `${CODEAGENT3_SKILL_DIR}/templates/delta-spec.md`
   - `${CODEAGENT3_SKILL_DIR}/templates/delta-design.md`
   - `${CODEAGENT3_SKILL_DIR}/templates/analysis.md`
+  - `${CODEAGENT3_SKILL_DIR}/references/quality-review.md`（步骤6 质量审核时按需读取）
   - `${CODEAGENT3_SKILL_DIR}/references/test-design.md`（仅步骤7 选择生成 IT/UT 时按需读取）
 
 ### 流程步骤
@@ -248,41 +249,14 @@ constraints:
 ## 6. 质量审核与自检
 
 <!-- @step-start review -->
-**无需用户参与，由主 Agent 单轮完成（不委派零上下文子代理，不做多轮全量复查循环）。**刚完成编写且上下文未压缩时，直接基于当前上下文核对，无需重读 `delta-spec.md`/`delta-design.md`/`analysis.md` 全文。
+**无需用户参与，由主 Agent 单轮完成（不委派零上下文子代理，不做多轮全量复查循环）。**
 
 **目标**：在进入测试设计前，一次性闭环 `delta-spec.md`、`delta-design.md`、`analysis.md` 的结构完整性、语义一致性和代码事实准确性。
 
-### 6.1 结构与占位符检查
+### 6.1 加载质量审核规程并执行
 
-对照实际使用的模板（含 `design.template-sections` 覆盖项），直接核对 `delta-spec.md`、`delta-design.md`、`analysis.md`（无需编写脚本扫描）：
-- 固定章节是否齐全（`analysis.md` 含 `§1-6`）
-- 是否残留 `<!-- -->` 注释、`[占位符]`、`TODO` 或"待定"
-
-缺失章节直接补回骨架并标注"待补充"；残留占位文本直接清理或补全。
-
-运行 `codespec check-plantuml "<work_path>/delta-design.md" "<work_path>/analysis.md"`，使用 CLI 内置的 PlantUML 引擎检查落盘的图。按报错的文件和行号修正，修改图后重跑该命令，返回成功后再记录通过。
-
-### 6.2 语义与覆盖一致性自检
-
-以全新视角通读检查 `delta-spec.md` 与 `delta-design.md`：
-1. **规格纯净度**：`delta-spec.md §1-2` 不含实现细节，`§3` 场景只描述业务可观察行为（无函数名、消息名、字段名、错误码）
-2. **端到端覆盖闭环**：`delta-spec.md §2.1` 每个功能点 `F-XX` 在 `§3.1` 至少对应一个 UseCase，每个 UseCase 在 `§3.2` 有场景描述，且在 `delta-design.md §2.2` 和 `§2.6` 均有对应实现设计，无遗漏或越界
-3. **内部一致性与无歧义**：`delta-design.md §2.6` 引用的流程步骤、接口、数据结构与 `§2.1/§2.3/§2.4/§2.5` 一致；各章节间无自相矛盾或可作两种解释的表述
-
-### 6.3 关键代码事实锚点核验
-
-仅核对交付件中标注为**已有**的客观事实（标注为"需要新增/待实现"的项直接跳过，不计入错误）：
-- **已有文件路径**、**依赖的外部接口**（名称、签名、所属模块）、**修改的已有数据结构/字段**、**引用的已有调用点/分支**
-
-**核验方式**：
-- 优先与 `analysis.md` 和 `requirement-memory.yaml` 中已验证的 `文件:行号` 锚点交叉比对
-- **仅对未记录锚点或存在疑点的项**，由主 Agent 直接调用 `Grep`/`Read` 做定点核验（不重新全仓通读，不启动新子代理）
-
-### 6.4 内联修复与收尾
-
-- 对 §6.1~6.3 发现的明确错误，按文件合并后尽量在同一轮并行 `Edit` 一次性内联修正（仅修正结构、一致性与事实错误，不擅自修改用户已确认的业务逻辑）
-- 无法自行客观判定的歧义项不强行编造，记入摘要留待步骤8 用户终审时确认
-- **修完即通过，不发起多轮全量复查循环**；输出简短自检摘要（修正项数、跳过的新增/待实现项数、遗留待确认项数），进入步骤7
+1. 使用 `Read` 读取 `${CODEAGENT3_SKILL_DIR}/references/quality-review.md`；
+2. 严格按其中的结构与占位符检查、语义与覆盖一致性自检、关键代码事实锚点核验、内联修复与收尾规则执行。
 <!-- @step-end review -->
 
 ---
