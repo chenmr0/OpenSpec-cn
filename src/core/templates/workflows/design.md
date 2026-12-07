@@ -298,10 +298,9 @@ constraints:
 
 > "全部交付件已写入：<按实际生成的交付件列出 delta-spec.md / delta-design.md / delta-it-design.md / delta-ut-design.md>，现状分析报告已写入 analysis.md。AI 自检已完成（修正 M 项，待确认 K 项）。请审查，如需修改请告诉我。"
 
-使用 `AskUserQuestion` 等待用户回复，选项包含"批准"、"需要修改"。
+使用 `AskUserQuestion` 等待用户回复，选项包含"批准"、"我已手动修改"。只有在用户批准后才继续。如果用户手动修改了文件，请读取最新的文件后继续。
 
-- **批准** → 流程结束
-- **需要修改** → 根据用户反馈修改（`delta-ut-design.md` 通过重新派发 `codespec-plan-ut-design` 修改；若修改 `delta-design.md` 且影响了已生成的 IT/UT 测试设计，向用户确认是否同步重生成对应测试设计）→ 仅针对本次改动部分按步骤6 规则快速复核一致性与事实（不重跑全量审核）→ 再次进入步骤8 终审
+如果用户提出修改意见，则根据用户反馈修改（`delta-ut-design.md` 通过重新派发 `codespec-plan-ut-design` 修改；若修改 `delta-design.md` 且影响了已生成的 IT/UT 测试设计，向用户确认是否同步重生成对应测试设计）→ 仅针对本次改动部分按步骤6 规则快速复核一致性与事实（不重跑全量审核）→ 再次进入步骤8 终审
 <!-- @step-end archive -->
 
 **完成时的操作（强制要求）**
