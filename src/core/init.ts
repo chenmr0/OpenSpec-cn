@@ -51,6 +51,7 @@ import {
 import { getAvailableTools } from './available-tools.js';
 import { migrateIfNeeded } from './migration.js';
 import { getOpenCodeUserConfigDir } from './global-config.js';
+import { ensureDesignCompactRestoreHook, type HookRegistrationStatus } from '../hooks/settings-registration.js';
 import { CORE_WORKFLOWS } from './profiles.js';
 
 const require = createRequire(import.meta.url);
@@ -474,11 +475,13 @@ export class InitCommand {
     commandsSkipped: string[];
     removedCommandCount: number;
     removedSkillCount: number;
+    compactHookStatus?: HookRegistrationStatus | 'failed';
   }> {
     const createdTools: typeof tools = [];
     const refreshedTools: typeof tools = [];
     const failedTools: Array<{ name: string; error: Error }> = [];
     const commandsSkipped: string[] = [];
+    let compactHookStatus: HookRegistrationStatus | 'failed' | undefined;
     let removedCommandCount = 0;
     let removedSkillCount = 0;
 
@@ -583,6 +586,15 @@ export class InitCommand {
       }
     }
 
+    // Auto-register SessionStart(compact) hook in CodeAgent (~/.cac/settings.json)
+    if (tools.length > 0) {
+      try {
+        compactHookStatus = await ensureDesignCompactRestoreHook();
+      } catch {
+        compactHookStatus = 'failed';
+      }
+    }
+
     return {
       createdTools,
       refreshedTools,
@@ -590,6 +602,7 @@ export class InitCommand {
       commandsSkipped,
       removedCommandCount,
       removedSkillCount,
+      compactHookStatus,
     };
   }
 
@@ -635,6 +648,7 @@ export class InitCommand {
       commandsSkipped: string[];
       removedCommandCount: number;
       removedSkillCount: number;
+      compactHookStatus?: HookRegistrationStatus | 'failed';
     },
     configStatus: 'created' | 'exists' | 'skipped'
   ): void {
@@ -679,6 +693,13 @@ export class InitCommand {
     const hasOpenCode = tools.some((t) => t.value === 'opencode');
     if (hasOpenCode) {
       console.log(chalk.dim('插件：codespec 已注册到 .opencode/opencode.json（自动续行未完成任务，主动回收上下文）'));
+    }
+
+    // Show CodeAgent compact restore hook registration result
+    if (results.compactHookStatus === 'added' || results.compactHookStatus === 'exists') {
+      console.log(chalk.dim('钩子：SessionStart(compact) 已注册到 ~/.cac/settings.json（压缩后自动重调 codespec-design）'));
+    } else if (results.compactHookStatus === 'skipped-invalid' || results.compactHookStatus === 'failed') {
+      console.log(chalk.yellow('警告：~/.cac/settings.json 自动注册 SessionStart(compact) 钩子失败，请检查 JSON 格式后重试'));
     }
 
     // Config status

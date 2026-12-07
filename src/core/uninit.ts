@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   getOpenCodeUserConfigDir,
 } from './global-config.js';
+import { getCodeAgentSettingsPath, removeDesignCompactRestoreHook } from '../hooks/settings-registration.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
   COMMAND_IDS,
@@ -33,6 +34,7 @@ export interface UninitResult {
   removedPluginEntries: string[];
   configUpdated: boolean;
   configSkippedReason?: string;
+  codeAgentHookRemoved: boolean;
   prunedDirectories: string[];
   errors: string[];
 }
@@ -46,6 +48,7 @@ function createEmptyResult(): UninitResult {
     skippedAgents: [],
     removedPluginEntries: [],
     configUpdated: false,
+    codeAgentHookRemoved: false,
     prunedDirectories: [],
     errors: [],
   };
@@ -82,6 +85,7 @@ export class UninitCommand {
     await this.removeCommands(resolvedProjectPath, opencodeDir, result);
     await this.removeAgents(opencodeDir, result);
     await this.removeOpenCodePlugin(opencodeDir, result);
+    await this.removeCompactRestoreHook(result);
     await this.pruneEmptyDirectories(opencodeDir, result);
 
     this.displaySummary(opencodeDir, result);
@@ -247,6 +251,15 @@ export class UninitCommand {
       result.configSkippedReason = undefined;
     } catch (error) {
       result.errors.push(this.formatFsError('opencode.json', configPath, error));
+    }
+  }
+
+  private async removeCompactRestoreHook(result: UninitResult): Promise<void> {
+    const settingsPath = getCodeAgentSettingsPath();
+    try {
+      result.codeAgentHookRemoved = await removeDesignCompactRestoreHook(settingsPath);
+    } catch (error) {
+      result.errors.push(this.formatFsError('settings.json', settingsPath, error));
     }
   }
 

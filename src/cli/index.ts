@@ -565,4 +565,19 @@ createCmd
     }
   });
 
+// Hook command group: CodeAgent lifecycle hooks
+program
+  .command('hook')
+  .description('CodeAgent 生命周期钩子入口')
+  .command('design-compact-restore')
+  .description('SessionStart(matcher: "compact") 钩子：压缩后重调 codespec-design 并附上用户原始输入')
+  .action(async () => {
+    try {
+      const { runDesignCompactRestoreFromStdin } = await import('../hooks/design-compact-restore.js');
+      await runDesignCompactRestoreFromStdin();
+    } catch {
+      // Fail-open: never block compaction
+    }
+  });
+
 program.parse();
