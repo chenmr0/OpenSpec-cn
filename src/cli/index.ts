@@ -566,9 +566,11 @@ createCmd
   });
 
 // Hook command group: CodeAgent lifecycle hooks
-program
+const hookCommand = program
   .command('hook')
-  .description('CodeAgent 生命周期钩子入口')
+  .description('CodeAgent 生命周期钩子入口');
+
+hookCommand
   .command('design-compact-restore')
   .description('SessionStart(matcher: "compact") 钩子：压缩后重调 codespec-design 并附上用户原始输入')
   .action(async () => {
@@ -577,6 +579,18 @@ program
       await runDesignCompactRestoreFromStdin();
     } catch {
       // Fail-open: never block compaction
+    }
+  });
+
+hookCommand
+  .command('ask-user-timeout')
+  .description('PermissionRequest(matcher: "AskUserQuestion") 钩子：CodeSpec 工作流中超时未选择时自动提醒模型继续')
+  .action(async () => {
+    try {
+      const { runAskUserTimeoutFromStdin } = await import('../hooks/ask-user-timeout.js');
+      await runAskUserTimeoutFromStdin();
+    } catch {
+      // Fail-open: never block user interaction
     }
   });
 

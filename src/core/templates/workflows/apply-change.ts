@@ -162,6 +162,7 @@ export function getOpsxApplyCommandTemplate(): CommandTemplate {
 - **subagent 模式**：实施阶段的子智能体纪律、审查流程全部由 \`codespec-subagent-driven-development\` 技能定义，严格遵循该技能的红线和要求
 - **main 模式**：主 agent 直接执行实现，全部任务完成后统一执行 spec-reviewer + code-quality-reviewer 审查
 - **不要试图提前结束**：continuation enforcer 机制会在你停下来时自动注入续行 prompt。如果你想停下来"等待确认"或"询问用户"，系统会强制你继续。只有所有任务真正完成并通过验证时才停下来
+- **超时自动继续**：若中途触发 \`AskUserQuestion\` 且返回内容包含 \`[TIMEOUT_AUTO_CONTINUE]\`，直接采用最合理的默认选项继续执行，不要重复提问阻塞流程
 - **不得将任务合并执行**：反例：我可以将任务5-7合并委派给subagent实现。合并将导致任务完成质量不可控
 
 **流畅的工作流集成**

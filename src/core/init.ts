@@ -51,7 +51,11 @@ import {
 import { getAvailableTools } from './available-tools.js';
 import { migrateIfNeeded } from './migration.js';
 import { getOpenCodeUserConfigDir } from './global-config.js';
-import { ensureDesignCompactRestoreHook, type HookRegistrationStatus } from '../hooks/settings-registration.js';
+import {
+  ensureAskUserTimeoutHook,
+  ensureDesignCompactRestoreHook,
+  type HookRegistrationStatus,
+} from '../hooks/settings-registration.js';
 import { CORE_WORKFLOWS } from './profiles.js';
 
 const require = createRequire(import.meta.url);
@@ -476,12 +480,14 @@ export class InitCommand {
     removedCommandCount: number;
     removedSkillCount: number;
     compactHookStatus?: HookRegistrationStatus | 'failed';
+    askUserTimeoutHookStatus?: HookRegistrationStatus | 'failed';
   }> {
     const createdTools: typeof tools = [];
     const refreshedTools: typeof tools = [];
     const failedTools: Array<{ name: string; error: Error }> = [];
     const commandsSkipped: string[] = [];
     let compactHookStatus: HookRegistrationStatus | 'failed' | undefined;
+    let askUserTimeoutHookStatus: HookRegistrationStatus | 'failed' | undefined;
     let removedCommandCount = 0;
     let removedSkillCount = 0;
 
@@ -586,12 +592,17 @@ export class InitCommand {
       }
     }
 
-    // Auto-register SessionStart(compact) hook in CodeAgent (~/.cac/settings.json)
+    // Auto-register CodeAgent lifecycle hooks in ~/.cac/settings.json
     if (tools.length > 0) {
       try {
         compactHookStatus = await ensureDesignCompactRestoreHook();
       } catch {
         compactHookStatus = 'failed';
+      }
+      try {
+        askUserTimeoutHookStatus = await ensureAskUserTimeoutHook();
+      } catch {
+        askUserTimeoutHookStatus = 'failed';
       }
     }
 
@@ -603,6 +614,7 @@ export class InitCommand {
       removedCommandCount,
       removedSkillCount,
       compactHookStatus,
+      askUserTimeoutHookStatus,
     };
   }
 
@@ -649,6 +661,7 @@ export class InitCommand {
       removedCommandCount: number;
       removedSkillCount: number;
       compactHookStatus?: HookRegistrationStatus | 'failed';
+      askUserTimeoutHookStatus?: HookRegistrationStatus | 'failed';
     },
     configStatus: 'created' | 'exists' | 'skipped'
   ): void {
@@ -700,6 +713,13 @@ export class InitCommand {
       console.log(chalk.dim('钩子：SessionStart(compact) 已注册到 ~/.cac/settings.json（压缩后自动重调 codespec-design）'));
     } else if (results.compactHookStatus === 'skipped-invalid' || results.compactHookStatus === 'failed') {
       console.log(chalk.yellow('警告：~/.cac/settings.json 自动注册 SessionStart(compact) 钩子失败，请检查 JSON 格式后重试'));
+    }
+
+    // Show CodeAgent AskUserQuestion timeout hook registration result
+    if (results.askUserTimeoutHookStatus === 'added' || results.askUserTimeoutHookStatus === 'exists') {
+      console.log(chalk.dim('钩子：PermissionRequest(AskUserQuestion) 已注册到 ~/.cac/settings.json（CodeSpec 工作流中用户超过 3 分钟未选择时自动提醒模型继续）'));
+    } else if (results.askUserTimeoutHookStatus === 'skipped-invalid' || results.askUserTimeoutHookStatus === 'failed') {
+      console.log(chalk.yellow('警告：~/.cac/settings.json 自动注册 PermissionRequest(AskUserQuestion) 钩子失败，请检查 JSON 格式后重试'));
     }
 
     // Config status

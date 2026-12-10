@@ -12,7 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import {
   getOpenCodeUserConfigDir,
 } from './global-config.js';
-import { getCodeAgentSettingsPath, removeDesignCompactRestoreHook } from '../hooks/settings-registration.js';
+import {
+  getCodeAgentSettingsPath,
+  removeAskUserTimeoutHook,
+  removeDesignCompactRestoreHook,
+} from '../hooks/settings-registration.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import {
   COMMAND_IDS,
@@ -257,7 +261,9 @@ export class UninitCommand {
   private async removeCompactRestoreHook(result: UninitResult): Promise<void> {
     const settingsPath = getCodeAgentSettingsPath();
     try {
-      result.codeAgentHookRemoved = await removeDesignCompactRestoreHook(settingsPath);
+      const compactRemoved = await removeDesignCompactRestoreHook(settingsPath);
+      const timeoutRemoved = await removeAskUserTimeoutHook(settingsPath);
+      result.codeAgentHookRemoved = compactRemoved || timeoutRemoved;
     } catch (error) {
       result.errors.push(this.formatFsError('settings.json', settingsPath, error));
     }

@@ -106,7 +106,10 @@ export function getArchiveChangeSkillTemplate(): SkillTemplate {
 - 显示清晰的操作摘要
 - 如果请求同步，使用 codespec-sync-specs 方法（代理驱动）
 - 如果存在增量规格说明，始终运行同步评估并在提示前显示综合摘要
-- **禁止使用裸 \`mkdir\` + \`mv\` 归档**——始终通过 \`codespec archive auto "<name>"\` 让 CLI 解析项目根，避免归档落到错误层级的 archive 目录`,
+- **超时自动继续**：当 \`AskUserQuestion\` 返回内容包含 \`[TIMEOUT_AUTO_CONTINUE]\` 时，采用推荐选项（如存在增量规范则同步并归档）继续推进，不要重复提问阻塞流程
+- **禁止使用裸 \`mkdir\` + \`mv\` 归档**——始终通过 \`codespec archive auto "<name>"\` 让 CLI 解析项目根，避免归档落到错误层级的 archive 目录
+
+<!-- command: codespec-archive-change -->`,
     license: 'MIT',
     compatibility: '需要 codespec CLI。',
     metadata: { author: 'codespec', version: '1.0' },
