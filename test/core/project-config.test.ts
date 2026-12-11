@@ -1007,6 +1007,67 @@ rules:
         ]);
       });
     });
+
+    describe('askUserTimeout config', () => {
+      it('should parse valid askUserTimeout enabled and timeoutSeconds', () => {
+        const configDir = path.join(tempDir, 'codespec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `schema: spec-driven
+askUserTimeout:
+  enabled: true
+  timeoutSeconds: 120
+`
+        );
+
+        const config = readProjectConfig(tempDir);
+
+        expect(config?.askUserTimeout).toEqual({
+          enabled: true,
+          timeoutSeconds: 120,
+        });
+        expect(consoleWarnSpy).not.toHaveBeenCalled();
+      });
+
+      it('should warn and ignore invalid askUserTimeout fields while keeping valid ones', () => {
+        const configDir = path.join(tempDir, 'codespec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `schema: spec-driven
+askUserTimeout:
+  enabled: true
+  timeoutSeconds: -10
+`
+        );
+
+        const config = readProjectConfig(tempDir);
+
+        expect(config?.askUserTimeout).toEqual({ enabled: true });
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("Invalid 'askUserTimeout.timeoutSeconds'")
+        );
+      });
+
+      it('should warn and ignore non-object askUserTimeout', () => {
+        const configDir = path.join(tempDir, 'codespec');
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(configDir, 'config.yaml'),
+          `schema: spec-driven
+askUserTimeout: true
+`
+        );
+
+        const config = readProjectConfig(tempDir);
+
+        expect(config?.askUserTimeout).toBeUndefined();
+        expect(consoleWarnSpy).toHaveBeenCalledWith(
+          expect.stringContaining("Invalid 'askUserTimeout' field in config")
+        );
+      });
+    });
   });
 
   describe('validateConfigRules', () => {

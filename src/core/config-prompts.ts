@@ -26,6 +26,17 @@ export function serializeConfig(config: Partial<ProjectConfig>): string {
   lines.push('    keepRecentTasks: 1');
   lines.push('');
 
+  // AskUserTimeout section — disabled by default, opt-in per project
+  lines.push('# AskUserQuestion 超时自动继续设置（可选，默认关闭）');
+  lines.push('# CodeSpec 工作流中弹出 AskUserQuestion 后，若用户超过设定时间未选择（例如暂时离开），');
+  lines.push('# 后台钩子会自动提醒模型按推荐方案继续往下执行，避免长时间阻塞。');
+  lines.push('# enabled: 是否开启超时自动继续（默认 false；设为 true 开启）');
+  lines.push('# timeoutSeconds: 超时时间（秒，默认 180，即 3 分钟；需为正整数，建议不超过 600）');
+  lines.push('askUserTimeout:');
+  lines.push('  enabled: false');
+  lines.push('  timeoutSeconds: 180');
+  lines.push('');
+
   // Plan section — strategy defaults commented out by default
   lines.push('# Plan 阶段策略默认值（可选）');
   lines.push('# 在生成实现计划（task.md）时，Plan 阶段默认会询问用户选择测试策略与执行模式。');

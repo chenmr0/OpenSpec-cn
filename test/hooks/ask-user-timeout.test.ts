@@ -130,12 +130,13 @@ describe('ask-user-timeout', () => {
   });
 
   describe('resolveAskUserTimeoutMs', () => {
-    it('defaults to 3 minutes and supports env overrides and disable', () => {
+    it('defaults to 3 minutes and respects env > config.yaml > default precedence', () => {
       expect(resolveAskUserTimeoutMs({})).toBe(DEFAULT_ASK_USER_TIMEOUT_MS);
-      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_MS: '5000' })).toBe(5000);
-      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_SECONDS: '120' })).toBe(120_000);
-      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_MS: '0' })).toBe(0);
-      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_SECONDS: '-1' })).toBe(0);
+      expect(resolveAskUserTimeoutMs({}, { enabled: true, timeoutSeconds: 90 })).toBe(90_000);
+      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_MS: '5000' }, { enabled: true, timeoutSeconds: 90 })).toBe(5000);
+      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_SECONDS: '120' }, { enabled: true, timeoutSeconds: 90 })).toBe(120_000);
+      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_MS: '0' }, { enabled: true, timeoutSeconds: 90 })).toBe(0);
+      expect(resolveAskUserTimeoutMs({ CODESPEC_ASK_USER_TIMEOUT_SECONDS: '-1' }, { enabled: true, timeoutSeconds: 90 })).toBe(0);
     });
 
     it('formats timeout duration clearly in the auto-continue message', () => {
@@ -145,6 +146,109 @@ describe('ask-user-timeout', () => {
   });
 
   describe('handleAskUserTimeout', () => {
+    const enabledConfig = { enabled: true, timeoutSeconds: 180 };
+
+    it('returns null immediately without sleeping when askUserTimeout is disabled or unconfigured in config.yaml', async () => {
+      const transcriptPath = path.join(tmpDir, 'disabled.jsonl');
+      fs.writeFileSync(
+        transcriptPath,
+        toJsonl([
+          userMsg('# Design\n<!-- command: codespec-design-change -->', { isMeta: true }),
+          assistantMsg([
+            { type: 'tool_use', id: 'tu_ask_disabled', name: 'AskUserQuestion', input: { questions: sampleQuestions } },
+          ]),
+        ]),
+        'utf8',
+      );
+
+      let slept = false;
+      const hookInput = {
+        hook_event_name: 'PermissionRequest',
+        tool_name: 'AskUserQuestion',
+        cwd: tmpDir,
+        transcript_path: transcriptPath,
+        tool_input: { questions: sampleQuestions },
+      };
+
+      // Missing config.yaml => disabled by default
+      expect(
+        await handleAskUserTimeout(hookInput, {
+          timeoutMs: 180_000,
+          sleep: async () => {
+            slept = true;
+          },
+        }),
+      ).toBeNull();
+      expect(slept).toBe(false);
+
+      // Explicit enabled: false in codespec/config.yaml => disabled
+      const configDir = path.join(tmpDir, 'codespec');
+      fs.mkdirSync(configDir, { recursive: true });
+      fs.writeFileSync(
+        path.join(configDir, 'config.yaml'),
+        'schema: spec-driven\naskUserTimeout:\n  enabled: false\n  timeoutSeconds: 60\n',
+        'utf8',
+      );
+
+      expect(
+        await handleAskUserTimeout(hookInput, {
+          timeoutMs: 180_000,
+          sleep: async () => {
+            slept = true;
+          },
+        }),
+      ).toBeNull();
+      expect(slept).toBe(false);
+    });
+
+    it('reads askUserTimeout.enabled and timeoutSeconds from codespec/config.yaml via git root', async () => {
+      const repoRoot = path.join(tmpDir, 'repo');
+      const nestedCwd = path.join(repoRoot, 'packages', 'app');
+      fs.mkdirSync(path.join(repoRoot, '.git'), { recursive: true });
+      fs.mkdirSync(path.join(repoRoot, 'codespec'), { recursive: true });
+      fs.mkdirSync(nestedCwd, { recursive: true });
+      fs.writeFileSync(
+        path.join(repoRoot, 'codespec', 'config.yaml'),
+        'schema: spec-driven\naskUserTimeout:\n  enabled: true\n  timeoutSeconds: 120\n',
+        'utf8',
+      );
+
+      const transcriptPath = path.join(tmpDir, 'from-config.jsonl');
+      fs.writeFileSync(
+        transcriptPath,
+        toJsonl([
+          userMsg('# Design\n<!-- command: codespec-design-change -->', { isMeta: true }),
+          assistantMsg([
+            { type: 'tool_use', id: 'tu_ask_cfg', name: 'AskUserQuestion', input: { questions: sampleQuestions } },
+          ]),
+        ]),
+        'utf8',
+      );
+
+      let fakeNow = 0;
+      const result = await handleAskUserTimeout(
+        {
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'AskUserQuestion',
+          cwd: nestedCwd,
+          transcript_path: transcriptPath,
+          tool_input: { questions: sampleQuestions },
+        },
+        {
+          pollIntervalMs: 60_000,
+          now: () => fakeNow,
+          sleep: async (ms) => {
+            fakeNow += ms;
+          },
+        },
+      );
+
+      expect(fakeNow).toBe(120_000);
+      expect(result?.hookSpecificOutput.decision.updatedInput.answers?.['请选择实现方案？']).toContain(
+        `${TIMEOUT_AUTO_CONTINUE_MARKER} 用户超过 2 分钟未选择`,
+      );
+    });
+
     it('returns null immediately without sleeping for non-CodeSpec sessions', async () => {
       const transcriptPath = path.join(tmpDir, 'non-codespec.jsonl');
       fs.writeFileSync(transcriptPath, toJsonl([userMsg('普通对话')]), 'utf8');
@@ -158,6 +262,7 @@ describe('ask-user-timeout', () => {
           tool_input: { questions: sampleQuestions },
         },
         {
+          config: enabledConfig,
           timeoutMs: 180_000,
           sleep: async () => {
             slept = true;
@@ -191,6 +296,7 @@ describe('ask-user-timeout', () => {
           tool_input: { questions: sampleQuestions },
         },
         {
+          config: enabledConfig,
           timeoutMs: 180_000,
           pollIntervalMs: 60_000,
           now: () => fakeNow,
@@ -229,6 +335,7 @@ describe('ask-user-timeout', () => {
           tool_input: { questions: sampleQuestions },
         },
         {
+          config: enabledConfig,
           timeoutMs: 180_000,
           pollIntervalMs: 2000,
           now: () => fakeNow,
@@ -270,6 +377,7 @@ describe('ask-user-timeout', () => {
           tool_input: { questions: sampleQuestions },
         },
         {
+          config: enabledConfig,
           timeoutMs: 180_000,
           pollIntervalMs: 2000,
           now: () => fakeNow,
@@ -319,6 +427,7 @@ describe('ask-user-timeout', () => {
           tool_input: { questions: sampleQuestions },
         },
         {
+          config: enabledConfig,
           timeoutMs: 180_000,
           pollIntervalMs: 2000,
           now: () => fakeNow,
@@ -385,8 +494,11 @@ describe('ask-user-timeout', () => {
   });
 
   describe('CLI end-to-end', () => {
-    it('executes codespec hook ask-user-timeout end-to-end for CodeSpec and non-CodeSpec sessions', () => {
+    it('executes codespec hook ask-user-timeout end-to-end gated by codespec/config.yaml', () => {
       const cliPath = path.resolve(process.cwd(), 'bin', 'codespec.js');
+      const projectDir = path.join(tmpDir, 'project');
+      fs.mkdirSync(path.join(projectDir, 'codespec'), { recursive: true });
+
       const codespecTranscript = path.join(tmpDir, 'cli-codespec.jsonl');
       fs.writeFileSync(
         codespecTranscript,
@@ -399,10 +511,37 @@ describe('ask-user-timeout', () => {
         'utf8',
       );
 
-      const proc = spawnSync(process.execPath, [cliPath, 'hook', 'ask-user-timeout'], {
+      // 1. Disabled by default (enabled: false)
+      fs.writeFileSync(
+        path.join(projectDir, 'codespec', 'config.yaml'),
+        'schema: spec-driven\naskUserTimeout:\n  enabled: false\n  timeoutSeconds: 180\n',
+        'utf8',
+      );
+      const procDisabled = spawnSync(process.execPath, [cliPath, 'hook', 'ask-user-timeout'], {
         input: JSON.stringify({
           hook_event_name: 'PermissionRequest',
           tool_name: 'AskUserQuestion',
+          cwd: projectDir,
+          transcript_path: codespecTranscript,
+          tool_input: { questions: sampleQuestions },
+        }),
+        env: { ...process.env, CODESPEC_ASK_USER_TIMEOUT_MS: '60' },
+        encoding: 'utf8',
+      });
+      expect(procDisabled.status).toBe(0);
+      expect(procDisabled.stdout.trim()).toBe('');
+
+      // 2. Enabled in codespec/config.yaml => outputs PermissionRequest allow decision
+      fs.writeFileSync(
+        path.join(projectDir, 'codespec', 'config.yaml'),
+        'schema: spec-driven\naskUserTimeout:\n  enabled: true\n  timeoutSeconds: 180\n',
+        'utf8',
+      );
+      const procEnabled = spawnSync(process.execPath, [cliPath, 'hook', 'ask-user-timeout'], {
+        input: JSON.stringify({
+          hook_event_name: 'PermissionRequest',
+          tool_name: 'AskUserQuestion',
+          cwd: projectDir,
           transcript_path: codespecTranscript,
           tool_input: { questions: sampleQuestions },
         }),
@@ -410,14 +549,15 @@ describe('ask-user-timeout', () => {
         encoding: 'utf8',
       });
 
-      expect(proc.status).toBe(0);
-      const parsed = JSON.parse(proc.stdout);
+      expect(procEnabled.status).toBe(0);
+      const parsed = JSON.parse(procEnabled.stdout);
       expect(parsed.hookSpecificOutput.hookEventName).toBe('PermissionRequest');
       expect(parsed.hookSpecificOutput.decision.behavior).toBe('allow');
       expect(parsed.hookSpecificOutput.decision.updatedInput.answers['请选择实现方案？']).toContain(
         TIMEOUT_AUTO_CONTINUE_MARKER,
       );
 
+      // 3. Enabled in config.yaml, but non-CodeSpec session => no output
       const nonCodespecTranscript = path.join(tmpDir, 'cli-plain.jsonl');
       fs.writeFileSync(nonCodespecTranscript, toJsonl([userMsg('普通问题')]), 'utf8');
 
@@ -425,6 +565,7 @@ describe('ask-user-timeout', () => {
         input: JSON.stringify({
           hook_event_name: 'PermissionRequest',
           tool_name: 'AskUserQuestion',
+          cwd: projectDir,
           transcript_path: nonCodespecTranscript,
           tool_input: { questions: sampleQuestions },
         }),

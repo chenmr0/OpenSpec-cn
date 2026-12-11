@@ -11,6 +11,9 @@
  */
 
 import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { readProjectConfig, type AskUserTimeoutConfig } from '../core/project-config.js';
+import { resolveCodespecRoot } from '../utils/project-root.js';
 
 export const DEFAULT_ASK_USER_TIMEOUT_MS = 3 * 60 * 1000;
 export const DEFAULT_POLL_INTERVAL_MS = 2000;
@@ -66,6 +69,8 @@ export interface PermissionRequestHookOutput {
 export interface AskUserTimeoutOptions {
   timeoutMs?: number;
   pollIntervalMs?: number;
+  config?: AskUserTimeoutConfig | null;
+  readConfig?: (cwd?: string) => AskUserTimeoutConfig | null;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   readTranscript?: (transcriptPath: string) => string | null;
@@ -238,7 +243,26 @@ export function isCodeSpecSessionFromTranscript(jsonlContent: string): boolean {
   return inspectTranscriptState(jsonlContent).isCodeSpecSession;
 }
 
-export function resolveAskUserTimeoutMs(env: NodeJS.ProcessEnv = process.env): number {
+export function loadAskUserTimeoutConfig(cwd?: string): AskUserTimeoutConfig | null {
+  const startDir = cwd ? path.resolve(cwd) : process.cwd();
+  const rootDir = resolveCodespecRoot(startDir);
+  const rootConfig = readProjectConfig(rootDir);
+  if (rootConfig?.askUserTimeout) {
+    return rootConfig.askUserTimeout;
+  }
+  if (rootDir !== startDir) {
+    const localConfig = readProjectConfig(startDir);
+    if (localConfig?.askUserTimeout) {
+      return localConfig.askUserTimeout;
+    }
+  }
+  return null;
+}
+
+export function resolveAskUserTimeoutMs(
+  env: NodeJS.ProcessEnv = process.env,
+  config?: AskUserTimeoutConfig | null,
+): number {
   const rawMs = env.CODESPEC_ASK_USER_TIMEOUT_MS?.trim();
   if (rawMs !== undefined && rawMs !== '') {
     const parsed = Number(rawMs);
@@ -253,6 +277,14 @@ export function resolveAskUserTimeoutMs(env: NodeJS.ProcessEnv = process.env): n
     if (Number.isFinite(parsed)) {
       return parsed <= 0 ? 0 : Math.floor(parsed * 1000);
     }
+  }
+
+  if (
+    typeof config?.timeoutSeconds === 'number' &&
+    Number.isFinite(config.timeoutSeconds) &&
+    config.timeoutSeconds > 0
+  ) {
+    return Math.floor(config.timeoutSeconds * 1000);
   }
 
   return DEFAULT_ASK_USER_TIMEOUT_MS;
@@ -359,7 +391,17 @@ export async function handleAskUserTimeout(
     return null;
   }
 
-  const timeoutMs = options.timeoutMs ?? resolveAskUserTimeoutMs();
+  const projectTimeoutConfig = options.readConfig
+    ? options.readConfig(hookInput.cwd)
+    : 'config' in options
+      ? (options.config ?? null)
+      : loadAskUserTimeoutConfig(hookInput.cwd);
+
+  if (projectTimeoutConfig?.enabled !== true) {
+    return null;
+  }
+
+  const timeoutMs = options.timeoutMs ?? resolveAskUserTimeoutMs(process.env, projectTimeoutConfig);
   if (timeoutMs <= 0) {
     return null;
   }

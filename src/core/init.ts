@@ -717,7 +717,7 @@ export class InitCommand {
 
     // Show CodeAgent AskUserQuestion timeout hook registration result
     if (results.askUserTimeoutHookStatus === 'added' || results.askUserTimeoutHookStatus === 'exists') {
-      console.log(chalk.dim('钩子：PermissionRequest(AskUserQuestion) 已注册到 ~/.cac/settings.json（CodeSpec 工作流中用户超过 3 分钟未选择时自动提醒模型继续）'));
+      console.log(chalk.dim('钩子：PermissionRequest(AskUserQuestion) 已注册到 ~/.cac/settings.json（默认关闭，在 codespec/config.yaml 中设 askUserTimeout.enabled: true 启用）'));
     } else if (results.askUserTimeoutHookStatus === 'skipped-invalid' || results.askUserTimeoutHookStatus === 'failed') {
       console.log(chalk.yellow('警告：~/.cac/settings.json 自动注册 PermissionRequest(AskUserQuestion) 钩子失败，请检查 JSON 格式后重试'));
     }

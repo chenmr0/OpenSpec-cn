@@ -84,6 +84,21 @@ const PlanConfigSchema = z.object({
 
 export type PlanConfig = z.infer<typeof PlanConfigSchema>;
 
+const AskUserTimeoutConfigSchema = z.object({
+  enabled: z
+    .boolean()
+    .optional()
+    .describe('是否开启 AskUserQuestion 超时自动继续（默认 false）'),
+  timeoutSeconds: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe('AskUserQuestion 超时时间（秒，默认 180）'),
+}).describe('AskUserQuestion 超时自动继续设置（默认关闭）');
+
+export type AskUserTimeoutConfig = z.infer<typeof AskUserTimeoutConfigSchema>;
+
 const SubagentApplyConfigSchema = z.object({
   // Per-test-mode per-task flow for subagent mode, keyed by the `测试策略`
   // marker in task.md headers (tdd / test-after / no-test). Each mode is
@@ -151,6 +166,11 @@ export const ProjectConfigSchema = z.object({
   plan: PlanConfigSchema
     .optional()
     .describe('Plan 阶段策略默认值（测试策略 / 执行模式，已配置时跳过对应询问）'),
+
+  // Optional: AskUserQuestion timeout auto-continue hook settings (disabled by default).
+  askUserTimeout: AskUserTimeoutConfigSchema
+    .optional()
+    .describe('AskUserQuestion 超时自动继续设置（默认关闭，enabled: true 时生效）'),
 });
 
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
@@ -415,6 +435,44 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
         }
       } else {
         console.warn(`Invalid 'plan' field in config (must be object)`);
+      }
+    }
+
+    // Parse askUserTimeout field (enabled switch + optional timeoutSeconds).
+    if (raw.askUserTimeout !== undefined) {
+      const timeoutRaw = raw.askUserTimeout;
+      if (typeof timeoutRaw === 'object' && timeoutRaw !== null && !Array.isArray(timeoutRaw)) {
+        const timeoutObj = timeoutRaw as Record<string, unknown>;
+        const parsed: AskUserTimeoutConfig = {};
+        let hasField = false;
+
+        if (timeoutObj.enabled !== undefined) {
+          const enabledResult = z.boolean().safeParse(timeoutObj.enabled);
+          if (enabledResult.success) {
+            parsed.enabled = enabledResult.data;
+            hasField = true;
+          } else {
+            console.warn(`Invalid 'askUserTimeout.enabled' field in config (must be boolean)`);
+          }
+        }
+
+        if (timeoutObj.timeoutSeconds !== undefined) {
+          const secondsResult = z.number().int().positive().safeParse(timeoutObj.timeoutSeconds);
+          if (secondsResult.success) {
+            parsed.timeoutSeconds = secondsResult.data;
+            hasField = true;
+          } else {
+            console.warn(
+              `Invalid 'askUserTimeout.timeoutSeconds' field in config (must be positive integer)`
+            );
+          }
+        }
+
+        if (hasField) {
+          config.askUserTimeout = parsed;
+        }
+      } else {
+        console.warn(`Invalid 'askUserTimeout' field in config (must be object)`);
       }
     }
 
